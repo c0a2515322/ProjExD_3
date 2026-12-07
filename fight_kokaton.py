@@ -7,6 +7,7 @@ import pygame as pg
 
 WIDTH = 1100  # ゲームウィンドウの幅
 HEIGHT = 650  # ゲームウィンドウの高さ
+NUM_OF_BOMBS = 5
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -117,7 +118,7 @@ class Bomb:
     """
     爆弾に関するクラス
     """
-    def __init__(self, color: tuple[int, int, int], rad: int):
+    def __init__(self, color: tuple[int, int, int], rad: int) -> None:
         """
         引数に基づき爆弾円Surfaceを生成する
         引数1 color：爆弾円の色タプル
@@ -127,15 +128,16 @@ class Bomb:
         pg.draw.circle(self.img, color, (rad, rad), rad)
         self.img.set_colorkey((0, 0, 0))
         self.rct = self.img.get_rect()
-        self.rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
+        # 開始直後にこうかとんと重ならないよう、爆弾は画面の右半分に配置する。
+        self.rct.center = random.randint(WIDTH // 2, WIDTH - rad), random.randint(rad, HEIGHT - rad)
         self.vx, self.vy = +5, +5
 
-    def update(self, screen: pg.Surface):
+    def update(self, screen: pg.Surface) -> None:
         """
         爆弾を速度ベクトルself.vx, self.vyに基づき移動させる
         引数 screen：画面Surface
         """
-        yoko, tate = check_bound(self.rct)
+        yoko, tate = check_bound(self.rct.move(self.vx, self.vy))
         if not yoko:
             self.vx *= -1
         if not tate:
@@ -149,7 +151,7 @@ def main() -> None:
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
     bg_img = pg.image.load("fig/pg_bg.jpg")
     bird = Bird((300, 200))
-    bomb = Bomb((255, 0, 0), 10)
+    bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beam = None  # ゲーム初期化時にはビームは存在しない
     clock = pg.time.Clock()
     while True:
@@ -160,12 +162,15 @@ def main() -> None:
                 beam = Beam(bird)
         screen.blit(bg_img, [0, 0])
         
-        if bomb is not None and beam is not None and beam.rct.colliderect(bomb.rct):
-            bomb = None
-            beam = None
-            bird.happy_frames = Bird.HAPPY_FRAMES
+        for index, bomb in enumerate(bombs):
+            if beam is not None and beam.rct.colliderect(bomb.rct):
+                bombs[index] = None
+                beam = None
+                bird.happy_frames = Bird.HAPPY_FRAMES
+                break
+        bombs = [bomb for bomb in bombs if bomb is not None]
 
-        if bomb is not None and bird.rct.colliderect(bomb.rct):
+        if any(bird.rct.colliderect(bomb.rct) for bomb in bombs):
             # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
             bird.change_img(8, screen)
             font = pg.font.Font(None, 80)
@@ -181,7 +186,7 @@ def main() -> None:
             beam.update(screen)
             if not screen.get_rect().colliderect(beam.rct):
                 beam = None
-        if bomb is not None:
+        for bomb in bombs:
             bomb.update(screen)
         pg.display.update()
         clock.tick(50)
