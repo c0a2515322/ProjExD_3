@@ -146,6 +146,22 @@ class Bomb:
         screen.blit(self.img, self.rct)
 
 
+class Score:
+    """撃ち落とした爆弾の数を画面左下に表示する。"""
+
+    def __init__(self) -> None:
+        """青い文字で0点から表示を始める。"""
+        self.value = 0
+        self.font = pg.font.Font(None, 50)
+        self.color = (0, 0, 255)
+        self.center = (100, HEIGHT - 50)
+
+    def update(self, screen: pg.Surface) -> None:
+        """現在のスコアを描画する。"""
+        text = self.font.render(f"Score: {self.value}", True, self.color)
+        screen.blit(text, text.get_rect(center=self.center))
+
+
 def main() -> None:
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
@@ -153,6 +169,7 @@ def main() -> None:
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beam = None  # ゲーム初期化時にはビームは存在しない
+    score = Score()
     clock = pg.time.Clock()
     while True:
         for event in pg.event.get():
@@ -166,10 +183,12 @@ def main() -> None:
             if beam is not None and beam.rct.colliderect(bomb.rct):
                 bombs[index] = None
                 beam = None
+                score.value += 1
                 bird.happy_frames = Bird.HAPPY_FRAMES
                 break
         bombs = [bomb for bomb in bombs if bomb is not None]
 
+        score.update(screen)
         if any(bird.rct.colliderect(bomb.rct) for bomb in bombs):
             # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
             bird.change_img(8, screen)
