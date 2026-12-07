@@ -47,7 +47,13 @@ class Bird:
         (+5, +5): pg.transform.rotozoom(img, -45, 0.9),  # 右下
     }
 
-    def __init__(self, xy: tuple[int, int]):
+    poses = {
+        num: pg.transform.rotozoom(pg.image.load(f"fig/{num}.png"), 0, 0.9)
+        for num in (6, 8)
+    }
+    HAPPY_FRAMES = 20
+
+    def __init__(self, xy: tuple[int, int]) -> None:
         """
         こうかとん画像Surfaceを生成する
         引数 xy：こうかとん画像の初期位置座標タプル
@@ -55,15 +61,16 @@ class Bird:
         self.img = __class__.imgs[(+5, 0)]
         self.rct: pg.Rect = self.img.get_rect()
         self.rct.center = xy
+        self.happy_frames = 0
 
-    def change_img(self, num: int, screen: pg.Surface):
+    def change_img(self, num: int, screen: pg.Surface) -> None:
         """
         こうかとん画像を切り替え，画面に転送する
         引数1 num：こうかとん画像ファイル名の番号
         引数2 screen：画面Surface
         """
-        self.img = pg.transform.rotozoom(pg.image.load(f"fig/{num}.png"), 0, 0.9)
-        screen.blit(self.img, self.rct)
+        pose = self.poses[num]
+        screen.blit(pose, pose.get_rect(center=self.rct.center))
 
     def update(self, key_lst: list[bool], screen: pg.Surface):
         """
@@ -81,7 +88,11 @@ class Bird:
             self.rct.move_ip(-sum_mv[0], -sum_mv[1])
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.img = __class__.imgs[tuple(sum_mv)]
-        screen.blit(self.img, self.rct)
+        if self.happy_frames > 0:
+            self.change_img(6, screen)
+            self.happy_frames -= 1
+        else:
+            screen.blit(self.img, self.rct)
 
 
 class Beam:
@@ -152,6 +163,7 @@ def main() -> None:
         if bomb is not None and beam is not None and beam.rct.colliderect(bomb.rct):
             bomb = None
             beam = None
+            bird.happy_frames = Bird.HAPPY_FRAMES
 
         if bomb is not None and bird.rct.colliderect(bomb.rct):
             # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
