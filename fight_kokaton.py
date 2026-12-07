@@ -84,29 +84,22 @@ class Bird:
         screen.blit(self.img, self.rct)
 
 
-# ビームクラス:
-    # """
-    # こうかとんが放つビームに関するクラス
-    # """
-    # def イニシャライザ(self, bird:"Bird"):
-    #     """
-    #     ビーム画像Surfaceを生成する
-    #     引数 bird：ビームを放つこうかとん（Birdインスタンス）
-    #     """
-    #     self.img = pg.画像のロード(f"fig/beam.png")
-    #     self.rct = self.img.Rectの取得()
-    #     self.ビームの中心縦座標 = こうかとんの中心縦座標
-    #     self.ビームの左座標 = こうかとんの右座標
-    #     self.vx, self.vy = +5, 0
+class Beam:
+    """こうかとんが発射するビーム。"""
 
-    # def update(self, screen: pg.Surface):
-    #     """
-    #     ビームを速度ベクトルself.vx, self.vyに基づき移動させる
-    #     引数 screen：画面Surface
-    #     """
-    #     if check_bound(self.rct) == (True, True):
-    #         self.rct.move_ip(self.vx, self.vy)
-    #         screen.blit(self.img, self.rct)    
+    image = pg.image.load("fig/beam.png")
+
+    def __init__(self, bird: Bird) -> None:
+        """こうかとんの右端に、右向きのビームを生成する。"""
+        self.img = self.image
+        self.rct = self.img.get_rect(midleft=bird.rct.midright)
+        self.vx, self.vy = 5, 0
+
+    def update(self, screen: pg.Surface) -> None:
+        """ビームを進め、画面に見えている部分を描画する。"""
+        self.rct.move_ip(self.vx, self.vy)
+        if screen.get_rect().colliderect(self.rct):
+            screen.blit(self.img, self.rct)
 
 
 class Bomb:
@@ -140,7 +133,7 @@ class Bomb:
         screen.blit(self.img, self.rct)
 
 
-def main():
+def main() -> None:
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
     bg_img = pg.image.load("fig/pg_bg.jpg")
@@ -148,14 +141,12 @@ def main():
     bomb = Bomb((255, 0, 0), 10)
     beam = None  # ゲーム初期化時にはビームは存在しない
     clock = pg.time.Clock()
-    tmr = 0
     while True:
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
-            # if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-            #     # スペースキー押下でBeamクラスのインスタンス生成
-            #     beam = Beam(bird)            
+            if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
+                beam = Beam(bird)
         screen.blit(bg_img, [0, 0])
         
         if bird.rct.colliderect(bomb.rct):
@@ -167,10 +158,12 @@ def main():
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
-        # beam.update(screen)   
+        if beam is not None:
+            beam.update(screen)
+            if not screen.get_rect().colliderect(beam.rct):
+                beam = None
         bomb.update(screen)
         pg.display.update()
-        tmr += 1
         clock.tick(50)
 
 
