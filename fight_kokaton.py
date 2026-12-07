@@ -1,7 +1,9 @@
+import math
 import os
 import random
 import sys
 import time
+
 import pygame as pg
 
 
@@ -59,7 +61,8 @@ class Bird:
         こうかとん画像Surfaceを生成する
         引数 xy：こうかとん画像の初期位置座標タプル
         """
-        self.img = __class__.imgs[(+5, 0)]
+        self.dire = (5, 0)
+        self.img = self.imgs[self.dire]
         self.rct: pg.Rect = self.img.get_rect()
         self.rct.center = xy
         self.happy_frames = 0
@@ -73,22 +76,24 @@ class Bird:
         pose = self.poses[num]
         screen.blit(pose, pose.get_rect(center=self.rct.center))
 
-    def update(self, key_lst: list[bool], screen: pg.Surface):
+    def update(self, key_lst: pg.key.ScancodeWrapper, screen: pg.Surface) -> None:
         """
         押下キーに応じてこうかとんを移動させる
         引数1 key_lst：押下キーの真理値リスト
         引数2 screen：画面Surface
         """
         sum_mv = [0, 0]
-        for k, mv in __class__.delta.items():
+        for k, mv in self.delta.items():
             if key_lst[k]:
                 sum_mv[0] += mv[0]
                 sum_mv[1] += mv[1]
+        if sum_mv != [0, 0]:
+            self.dire = (sum_mv[0], sum_mv[1])
+            self.img = self.imgs[self.dire]
+            self.rct = self.img.get_rect(center=self.rct.center)
         self.rct.move_ip(sum_mv)
-        if check_bound(self.rct) != (True, True):
-            self.rct.move_ip(-sum_mv[0], -sum_mv[1])
-        if not (sum_mv[0] == 0 and sum_mv[1] == 0):
-            self.img = __class__.imgs[tuple(sum_mv)]
+        self.rct.clamp_ip(screen.get_rect())
+
         if self.happy_frames > 0:
             self.change_img(6, screen)
             self.happy_frames -= 1
@@ -102,10 +107,14 @@ class Beam:
     image = pg.image.load("fig/beam.png")
 
     def __init__(self, bird: Bird) -> None:
-        """こうかとんの右端に、右向きのビームを生成する。"""
-        self.img = self.image
-        self.rct = self.img.get_rect(midleft=bird.rct.midright)
-        self.vx, self.vy = 5, 0
+        """最後に向いた方向へ、こうかとんの前方から発射する。"""
+        self.vx, self.vy = bird.dire
+        angle = math.degrees(math.atan2(-self.vy, self.vx))
+        self.img = pg.transform.rotozoom(self.image, angle, 1.0)
+        self.rct = self.img.get_rect(center=(
+            bird.rct.centerx + bird.rct.width * self.vx // 5,
+            bird.rct.centery + bird.rct.height * self.vy // 5,
+        ))
 
     def update(self, screen: pg.Surface) -> None:
         """ビームを進め、画面に見えている部分を描画する。"""
@@ -124,7 +133,7 @@ class Bomb:
         引数1 color：爆弾円の色タプル
         引数2 rad：爆弾円の半径
         """
-        self.img = pg.Surface((2*rad, 2*rad))
+        self.img = pg.Surface((2 * rad, 2 * rad))
         pg.draw.circle(self.img, color, (rad, rad), rad)
         self.img.set_colorkey((0, 0, 0))
         self.rct = self.img.get_rect()
@@ -185,7 +194,7 @@ class Score:
 
 def main() -> None:
     pg.display.set_caption("たたかえ！こうかとん")
-    screen = pg.display.set_mode((WIDTH, HEIGHT))    
+    screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load("fig/pg_bg.jpg")
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
@@ -194,13 +203,17 @@ def main() -> None:
     score = Score()
     clock = pg.time.Clock()
     while True:
+        shots = 0
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                beams.append(Beam(bird))
-        screen.blit(bg_img, [0, 0])
-        
+                shots += 1
+        screen.blit(bg_img, (0, 0))
+        # 同じフレームに移動と発射があれば、更新後の向きで発射する。
+        bird.update(pg.key.get_pressed(), screen)
+        beams.extend(Beam(bird) for _ in range(shots))
+
         for index, beam in enumerate(beams):
             hit = next((bomb for bomb in bombs if beam.rct.colliderect(bomb.rct)), None)
             if hit is not None:
@@ -212,14 +225,11 @@ def main() -> None:
                 bird.happy_frames = Bird.HAPPY_FRAMES
         beams = [beam for beam in beams if beam is not None]
 
-        for explosion in explosions:
-            explosion.update(screen)
-        explosions = [explosion for explosion in explosions if explosion.life > 0]
-
-        score.update(screen)
         if any(bird.rct.colliderect(bomb.rct) for bomb in bombs):
             # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
+            screen.blit(bg_img, (0, 0))
             bird.change_img(8, screen)
+            score.update(screen)
             font = pg.font.Font(None, 80)
             text = font.render("Game Over", True, (255, 0, 0))
             screen.blit(text, text.get_rect(center=screen.get_rect().center))
@@ -227,13 +237,15 @@ def main() -> None:
             time.sleep(1)
             return
 
-        key_lst = pg.key.get_pressed()
-        bird.update(key_lst, screen)
         for beam in beams:
             beam.update(screen)
         beams = [beam for beam in beams if screen.get_rect().colliderect(beam.rct)]
         for bomb in bombs:
             bomb.update(screen)
+        for explosion in explosions:
+            explosion.update(screen)
+        explosions = [explosion for explosion in explosions if explosion.life > 0]
+        score.update(screen)
         pg.display.update()
         clock.tick(50)
 
