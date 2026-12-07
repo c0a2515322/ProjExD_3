@@ -146,6 +146,27 @@ class Bomb:
         screen.blit(self.img, self.rct)
 
 
+class Explosion:
+    """撃ち落とした位置に短時間だけ表示する爆発。"""
+
+    image = pg.image.load("fig/explosion.gif")
+    frames = (image, pg.transform.flip(image, True, True))
+    DURATION = 24
+    FRAME_INTERVAL = 6
+
+    def __init__(self, center: tuple[int, int]) -> None:
+        """爆弾の中心に爆発を配置する。"""
+        self.rct = self.image.get_rect(center=center)
+        self.life = self.DURATION
+
+    def update(self, screen: pg.Surface) -> None:
+        """6フレームごとに画像を切り替え、表示時間を1フレーム減らす。"""
+        elapsed = self.DURATION - self.life
+        frame = self.frames[(elapsed // self.FRAME_INTERVAL) % len(self.frames)]
+        screen.blit(frame, self.rct)
+        self.life -= 1
+
+
 class Score:
     """撃ち落とした爆弾の数を画面左下に表示する。"""
 
@@ -169,6 +190,7 @@ def main() -> None:
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beams = []
+    explosions = []
     score = Score()
     clock = pg.time.Clock()
     while True:
@@ -183,11 +205,16 @@ def main() -> None:
             hit = next((bomb for bomb in bombs if beam.rct.colliderect(bomb.rct)), None)
             if hit is not None:
                 # 1発で消えるのは最初に当たった爆弾だけ。
+                explosions.append(Explosion(hit.rct.center))
                 bombs.remove(hit)
                 beams[index] = None
                 score.value += 1
                 bird.happy_frames = Bird.HAPPY_FRAMES
         beams = [beam for beam in beams if beam is not None]
+
+        for explosion in explosions:
+            explosion.update(screen)
+        explosions = [explosion for explosion in explosions if explosion.life > 0]
 
         score.update(screen)
         if any(bird.rct.colliderect(bomb.rct) for bomb in bombs):
