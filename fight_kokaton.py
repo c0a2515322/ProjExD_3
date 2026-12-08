@@ -94,6 +94,8 @@ class Bird:
         self.rct.move_ip(sum_mv)
         self.rct.clamp_ip(screen.get_rect())
 
+    def draw(self, screen: pg.Surface) -> None:
+        """現在のこうかとんを描画する。"""
         if self.happy_frames > 0:
             self.change_img(6, screen)
             self.happy_frames -= 1
@@ -245,6 +247,7 @@ def main() -> None:
         for explosion in explosions:
             explosion.update(screen)
         explosions = [explosion for explosion in explosions if explosion.life > 0]
+        bird.draw(screen)
         score.update(screen)
         pg.display.update()
         clock.tick(50)
