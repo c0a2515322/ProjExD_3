@@ -192,6 +192,20 @@ class Score:
         screen.blit(text, text.get_rect(center=self.center))
 
 
+class PauseScreen:
+    """一時停止中に再開方法を表示する。"""
+
+    def __init__(self) -> None:
+        font = pg.font.Font(None, 50)
+        text = font.render("Paused - Press P to resume", True, (255, 255, 255))
+        self.image = pg.Surface((text.get_width() + 48, text.get_height() + 32))
+        self.image.fill((20, 25, 35))
+        self.image.blit(text, (24, 16))
+
+    def draw(self, screen: pg.Surface) -> None:
+        screen.blit(self.image, self.image.get_rect(center=screen.get_rect().center))
+
+
 def main() -> None:
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -201,14 +215,25 @@ def main() -> None:
     beams = []
     explosions = []
     score = Score()
+    pause_screen = PauseScreen()
+    paused = False
     clock = pg.time.Clock()
     while True:
         shots = 0
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
-            if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                shots += 1
+            if event.type == pg.KEYDOWN:
+                if event.key == pg.K_p:
+                    paused = not paused
+                    shots = 0
+                elif event.key == pg.K_SPACE and not paused:
+                    shots += 1
+        if paused:
+            pause_screen.draw(screen)
+            pg.display.update()
+            clock.tick(50)
+            continue
         screen.blit(bg_img, (0, 0))
         # 同じフレームに移動と発射があれば、更新後の向きで発射する。
         bird.update(pg.key.get_pressed(), screen)
